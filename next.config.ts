@@ -64,6 +64,10 @@ const SECURITY_HEADERS = [
 ] as const;
 
 const nextConfig: NextConfig = {
+  // Self-contained output for Azure: produces .next/standalone/server.js
+  // with minimal bundled node_modules — no npm install at startup.
+  output: "standalone",
+
   /**
    * Cache-Control policy.
    *

@@ -41,14 +41,11 @@ jobs:
           npm run build --if-present
           npm run test --if-present
 
-      - name: Strip node_modules (Azure reinstalls on Linux at startup)
-        run: rm -rf node_modules
-
-      - name: Upload artifact for deployment job
+      - name: Upload standalone artifact for deployment job
         uses: actions/upload-artifact@v4
         with:
           name: node-app
-          path: .
+          path: ./.next/standalone
 
   deploy:
     runs-on: ubuntu-latest
@@ -70,7 +67,11 @@ jobs:
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_F740D32C01CF4979A12D7B09722974EE }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_AE17127F252046DC87AB2BCD945C9864 }}
 
-
+      - name: Configure Web App for standalone run-from-package
+        run: |
+          RG=$(az webapp list --query "[?name=='wacrm'].resourceGroup" --output tsv | head -1)
+          az webapp config appsettings set --name wacrm --resource-group "$RG" --settings WEBSITE_RUN_FROM_PACKAGE=1 >/dev/null
+          az webapp config set --name wacrm --resource-group "$RG" --startup-command "node server.js" >/dev/null
 
       - name: 'Deploy to Azure Web App'
         id: deploy-to-webapp
