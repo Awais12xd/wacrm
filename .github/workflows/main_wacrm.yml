@@ -70,10 +70,7 @@ jobs:
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_F740D32C01CF4979A12D7B09722974EE }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_AE17127F252046DC87AB2BCD945C9864 }}
 
-      - name: Set startup command (fresh npm install on Linux)
-        run: |
-          RG=$(az webapp show --name wacrm --query resourceGroup --output tsv)
-          az webapp config set --name wacrm --resource-group "$RG" --startup-command "npm install && npm start"
+
 
       - name: 'Deploy to Azure Web App'
         id: deploy-to-webapp
