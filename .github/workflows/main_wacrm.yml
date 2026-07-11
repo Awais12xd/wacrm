@@ -15,6 +15,18 @@ jobs:
     permissions:
       contents: read #This is required for actions/checkout
 
+    # Build-time env. NEXT_PUBLIC_* are inlined into the client at build,
+    # so they must be the real values here. ENCRYPTION_KEY / META_APP_SECRET
+    # are only needed non-empty to satisfy module-load during prerender; the
+    # real runtime values come from Azure App Service Configuration.
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://ovgewnlnbxorhmaypwss.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92Z2V3bmxuYnhvcmhtYXlwd3NzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM3NjI0MjksImV4cCI6MjA5OTMzODQyOX0.3lRXLRgU6cBjP_RYg5IlrCy97DP5pfsiwSQWZmtISWA
+      NEXT_PUBLIC_SITE_URL: https://wacrm-bxbdfuhhgpfvbwaz.centralindia-01.azurewebsites.net
+      NEXT_PUBLIC_APP_LOCALE: en
+      ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000'
+      META_APP_SECRET: 'ci-dummy-meta-secret'
+
     steps:
       - uses: actions/checkout@v4
 
