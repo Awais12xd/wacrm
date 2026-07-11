@@ -71,7 +71,7 @@ jobs:
         run: |
           RG=$(az webapp list --query "[?name=='wacrm'].resourceGroup" --output tsv | head -1)
           az webapp config appsettings set --name wacrm --resource-group "$RG" --settings WEBSITE_RUN_FROM_PACKAGE=1 >/dev/null
-          az webapp config set --name wacrm --resource-group "$RG" --startup-command "node server.js" >/dev/null
+          az webapp config set --name wacrm --resource-group "$RG" --generic-configurations '{"appCommandLine":"node server.js"}' >/dev/null
 
       - name: 'Deploy to Azure Web App'
         id: deploy-to-webapp
