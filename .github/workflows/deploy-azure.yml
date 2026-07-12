@@ -1,20 +1,13 @@
 name: Build and Deploy to Azure
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  push:
     branches: [main]
   workflow_dispatch:
-
-if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
 
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    environment:
-      name: production
-      url: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
 
     env:
       NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
@@ -67,7 +60,6 @@ jobs:
           url = pub.get('publishUrl', '')
           user = pub.get('userName', '')
           pwd = pub.get('userPWD', '')
-          # Write to outputs
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write(f'publish_url={url}\n')
               f.write(f'username={user}\n')
