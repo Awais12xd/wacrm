@@ -52,21 +52,35 @@ jobs:
         env:
           PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
         run: |
-          python3 -c "
-          import xml.etree.ElementTree as ET, os
-          xml_str = os.environ['PUBLISH_PROFILE']
-          root = ET.fromstring(xml_str)
-          pub = root.find('.//publishData/publishProfile') or root
-          url = pub.get('publishUrl', '')
-          user = pub.get('userName', '')
-          pwd = pub.get('userPWD', '')
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
-              f.write(f'publish_url={url}\n')
-              f.write(f'username={user}\n')
-              f.write(f'password={pwd}\n')
-          print(f'Publish URL: {url}')
-          print(f'Username: {user}')
-          "
+          echo "Profile starts with: ${PUBLISH_PROFILE:0:100}"
+          echo "---"
+          echo "$PUBLISH_PROFILE" | head -5
+          echo "---"
+
+          # Get the ZipDeploy profile specifically
+          ZIP_PROFILE=$(echo "$PUBLISH_PROFILE" | sed -n 's/.*<publishProfile[^>]*profileName="[^"]*Zip Deploy"[^>]*>/&/p')
+          echo "ZipDeploy profile found: $([ -n "$ZIP_PROFILE" ] && echo 'yes' || echo 'no')"
+
+          # Extract from ZipDeploy profile
+          PUBLISH_URL=$(echo "$ZIP_PROFILE" | sed -n 's/.*publishUrl="\([^"]*\)".*/\1/p')
+          USERNAME=$(echo "$ZIP_PROFILE" | sed -n 's/.*userName="\([^"]*\)".*/\1/p')
+          PASSWORD=$(echo "$ZIP_PROFILE" | sed -n 's/.*userPWD="\([^"]*\)".*/\1/p')
+
+          # URL is missing https:// prefix, add it
+          PUBLISH_URL="https://${PUBLISH_URL}"
+
+          echo "Publish URL: $PUBLISH_URL"
+          echo "Username: $USERNAME"
+          echo "Password length: ${#PASSWORD}"
+
+          if [ -z "$PUBLISH_URL" ] || [ "$PUBLISH_URL" = "https://" ]; then
+            echo "ERROR: Could not parse credentials from publish profile!"
+            exit 1
+          fi
+
+          echo "publish_url=$PUBLISH_URL" >> "$GITHUB_OUTPUT"
+          echo "username=$USERNAME" >> "$GITHUB_OUTPUT"
+          echo "password=$PASSWORD" >> "$GITHUB_OUTPUT"
 
       - name: Deploy via Kudu zipdeploy
         env:
