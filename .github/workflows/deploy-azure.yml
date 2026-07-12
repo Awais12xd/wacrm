@@ -39,17 +39,42 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Prepare standalone package
+        run: |
+          cp -r .next/static .next/standalone/.next/static
+          cp -r public .next/standalone/public
+
       - name: Create deployment zip
         run: |
           cd .next/standalone
-          zip -r ../../deploy.zip .
-          cd ../..
-          zip -r deploy.zip .next/static
-          zip -r deploy.zip public
+          zip -r $GITHUB_WORKSPACE/deploy.zip .
 
-      - name: Deploy to Azure Web App
-        uses: azure/webapps-deploy@v3
-        with:
-          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
-          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
-          package: deploy.zip
+      - name: Verify zip contents
+        run: |
+          echo "=== Zip contents (top level) ==="
+          unzip -l deploy.zip | head -30
+          echo ""
+          echo "=== Checking server.js exists ==="
+          unzip -l deploy.zip | grep "server.js"
+
+      - name: Deploy via Kudu zipdeploy
+        env:
+          PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+        run: |
+          # Extract credentials from publish profile
+          PUBLISH_URL=$(echo "$PUBLISH_PROFILE" | grep -oP 'publishUrl="[^"]*"' | head -1 | sed 's/publishUrl="//;s/"//')
+          USERNAME=$(echo "$PUBLISH_PROFILE" | grep -oP 'userName="[^"]*"' | head -1 | sed 's/userName="//;s/"//')
+          PASSWORD=$(echo "$PUBLISH_PROFILE" | grep -oP 'userPWD="[^"]*"' | head -1 | sed 's/userPWD="//;s/"//')
+
+          echo "Deploying to: $PUBLISH_URL/api/zipdeploy"
+
+          # Deploy zip via Kudu API
+          curl -X POST "${PUBLISH_URL}/api/zipdeploy" \
+            -u "${USERNAME}:${PASSWORD}" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary @deploy.zip \
+            --fail-with-body \
+            -v
+
+          echo ""
+          echo "Deployed successfully!"
