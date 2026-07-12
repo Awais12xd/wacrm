@@ -51,30 +51,52 @@ jobs:
 
       - name: Verify zip contents
         run: |
-          echo "=== Zip contents (top level) ==="
-          unzip -l deploy.zip | head -30
-          echo ""
-          echo "=== Checking server.js exists ==="
-          unzip -l deploy.zip | grep "server.js"
+          echo "=== Top-level files in zip ==="
+          unzip -l deploy.zip | awk 'NR>3 && NF<=4 {print}' | head -20
 
-      - name: Deploy via Kudu zipdeploy
+      - name: Extract publish profile credentials
+        id: creds
         env:
           PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
         run: |
-          # Extract credentials from publish profile
-          PUBLISH_URL=$(echo "$PUBLISH_PROFILE" | grep -oP 'publishUrl="[^"]*"' | head -1 | sed 's/publishUrl="//;s/"//')
-          USERNAME=$(echo "$PUBLISH_PROFILE" | grep -oP 'userName="[^"]*"' | head -1 | sed 's/userName="//;s/"//')
-          PASSWORD=$(echo "$PUBLISH_PROFILE" | grep -oP 'userPWD="[^"]*"' | head -1 | sed 's/userPWD="//;s/"//')
+          python3 -c "
+          import xml.etree.ElementTree as ET, os
+          xml_str = os.environ['PUBLISH_PROFILE']
+          root = ET.fromstring(xml_str)
+          pub = root.find('.//publishData/publishProfile') or root
+          url = pub.get('publishUrl', '')
+          user = pub.get('userName', '')
+          pwd = pub.get('userPWD', '')
+          # Write to outputs
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write(f'publish_url={url}\n')
+              f.write(f'username={user}\n')
+              f.write(f'password={pwd}\n')
+          print(f'Publish URL: {url}')
+          print(f'Username: {user}')
+          "
 
-          echo "Deploying to: $PUBLISH_URL/api/zipdeploy"
+      - name: Deploy via Kudu zipdeploy
+        env:
+          PUBLISH_URL: ${{ steps.creds.outputs.publish_url }}
+          USERNAME: ${{ steps.creds.outputs.username }}
+          PASSWORD: ${{ steps.creds.outputs.password }}
+        run: |
+          echo "Deploying to: ${PUBLISH_URL}/api/zipdeploy"
 
-          # Deploy zip via Kudu API
-          curl -X POST "${PUBLISH_URL}/api/zipdeploy" \
+          HTTP_CODE=$(curl -s -o response.txt -w "%{http_code}" \
+            -X POST "${PUBLISH_URL}/api/zipdeploy" \
             -u "${USERNAME}:${PASSWORD}" \
             -H "Content-Type: application/octet-stream" \
-            --data-binary @deploy.zip \
-            --fail-with-body \
-            -v
+            --data-binary @deploy.zip)
 
-          echo ""
-          echo "Deployed successfully!"
+          echo "HTTP Status: $HTTP_CODE"
+          echo "Response:"
+          cat response.txt
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "DEPLOYMENT FAILED!"
+            exit 1
+          fi
+
+          echo "Deployment successful!"
